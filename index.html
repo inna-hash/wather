@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>🌤 Погода — Weather</title>
+    <style>
+        /* ===== СБРОС И БАЗОВЫЕ СТИЛИ ===== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            font-size: 16px;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F7FA 35%, #A5D6A7 65%, #66BB6A 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            position: relative;
+            padding-bottom: 30px;
+        }
+
+        /* ===== ФОНОВЫЙ ДЕКОР ===== */
+        .bg-decor {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bg-decor span {
+            position: absolute;
+            opacity: 0.2;
+            animation: floatDown linear infinite;
+        }
+
+        @keyframes floatDown {
+            0%   { transform: translateY(-60px) rotate(0deg); opacity: 0; }
+            10%  { opacity: 0.25; }
+            90%  { opacity: 0.25; }
+            100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+        }
+
+        .leaf-left, .leaf-right {
+            position: fixed;
+            font-size: clamp(24px, 5vw, 45px);
+            opacity: 0.12;
+            z-index: 1;
+            animation: sway 4s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .leaf-left  { top: 25%; left: 1vw; }
+        .leaf-right { bottom: 15%; right: 1vw; animation-delay: 2s; }
+
+        @keyframes sway {
+            0%, 100% { transform: rotate(-8deg); }
+            50%      { transform: rotate(8deg); }
+        }
+
+        /* ===== ЗАГОЛОВОК ===== */
+        .header {
+            text-align: center;
+            padding: clamp(12px, 3vw, 28px) 10px 6px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header h1 {
+            font-size: clamp(1.4rem, 4vw, 2.4rem);
+            color: #1B5E20;
+            text-shadow: 1px 2px 3px rgba(0,0,0,0.08);
+            margin-bottom: 4px;
+            line-height: 1.3;
+        }
+
+        .header p {
+            font-size: clamp(0.95rem, 2.5vw, 1.2rem);
+            color: #2E7D32;
+            font-weight: 500;
+        }
+
+        .hint {
+            text-align: center;
+            font-size: clamp(0.85rem, 2.2vw, 1.05rem);
+            color: #33691E;
+            margin: 8px 0 14px;
+            position: relative;
+            z-index: 2;
+            animation: pulse 2.5s ease-in-out infinite;
+            padding: 0 10px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50%      { opacity: 1; }
+        }
+
+        /* ===== СЕТКА КАРТОЧЕК ===== */
+        .cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: clamp(12px, 2.5vw, 22px);
+            max-width: 1150px;
+            margin: 0 auto;
+            padding: 8px clamp(12px, 4vw, 30px) clamp(15px, 3vw, 30px);
+            position: relative;
+            z-index: 2;
+        }
+
+        /* ===== КАРТОЧКА ===== */
+        .card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: clamp(14px, 3vw, 22px);
+            padding: clamp(10px, 2vw, 18px) clamp(10px, 2vw, 16px) clamp(8px, 1.5vw, 14px);
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            border: 3px solid transparent;
+            position: relative;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .card:hover {
+            transform: translateY(-6px) scale(1.02);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+        }
+
+        .card:active {
+            transform: scale(0.97);
+        }
+
+        .card.active {
+            border-color: #F9A825;
+            transform: translateY(-6px) scale(1.03);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+        }
+
+        .card-number {
+            position: absolute;
+            top: clamp(6px, 1.5vw, 10px);
+            left: clamp(8px, 2vw, 14px);
+            background: #F9A825;
+            color: #fff;
+            width: clamp(24px, 5vw, 30px);
+            height: clamp(24px, 5vw, 30px);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.75rem, 2vw, 0.9rem);
+            font-weight: 700;
+            z-index: 3;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+        }
+
+        .card-image {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            border-radius: clamp(10px, 2.5vw, 16px);
+            object-fit: cover;
+            display: block;
+            background: #E8F5E9;
+        }
+
+        .card-label {
+            margin-top: clamp(6px, 1.5vw, 12px);
+            font-size: clamp(0.9rem, 2.5vw, 1.15rem);
+            font-weight: 700;
+            color: #1B5E20;
+            position: relative;
+            z-index: 1;
+            line-height: 1.2;
+        }
+
+        /* ===== ИНФОРМАЦИОННАЯ ПАНЕЛЬ ===== */
+        .info-panel {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            height: 100dvh;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+            padding: 10px;
+        }
+
+        .info-panel.show {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        .info-content {
+            background: #fff;
+            border-radius: clamp(18px, 5vw, 28px);
+            padding: clamp(20px, 5vw, 35px) clamp(18px, 5vw, 40px);
+            max-width: 440px;
+            width: 100%;
+            max-height: 90vh;
+            max-height: 90dvh;
+            overflow-y: auto;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.4s ease;
+            position: relative;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(40px) scale(0.92); opacity: 0; }
+            to   { transform: translateY(0) scale(1); opacity: 1; }
+        }
+
+        .info-close {
+            position: absolute;
+            top: clamp(8px, 2vw, 14px);
+            right: clamp(12px, 3vw, 18px);
+            font-size: clamp(1.5rem, 5vw, 2rem);
+            cursor: pointer;
+            color: #aaa;
+            transition: color 0.2s, transform 0.2s;
+            background: none;
+            border: none;
+            line-height: 1;
+            padding: 4px;
+            touch-action: manipulation;
+        }
+
+        .info-close:hover, .info-close:focus {
+            color: #E53935;
+            transform: scale(1.2);
+        }
+
+        .info-emoji {
+            font-size: clamp(2.5rem, 8vw, 4rem);
+            margin-bottom: 8px;
+        }
+
+        .info-russian {
+            font-size: clamp(1.2rem, 4vw, 1.6rem);
+            font-weight: 700;
+            color: #1B5E20;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 2px dashed #A5D6A7;
+        }
+
+        .info-english {
+            font-size: clamp(1.5rem, 5vw, 2rem);
+            font-weight: 800;
+            color: #1565C0;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+            word-break: break-word;
+        }
+
+        .info-transcription {
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            color: #E65100;
+            font-weight: 600;
+            background: #FFF3E0;
+            padding: clamp(6px, 2vw, 10px) clamp(12px, 3vw, 20px);
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        .info-hint {
+            font-size: clamp(0.7rem, 2vw, 0.85rem);
+            color: #aaa;
+            margin-top: 8px;
+        }
+
+        /* ===== ПОДВАЛ ===== */
+        .footer {
+            text-align: center;
+            padding: 10px;
+            color: #2E7D32;
+            font-size: clamp(0.75rem, 2vw, 0.9rem);
+            position: relative;
+            z-index: 2;
+            opacity: 0.7;
+        }
+
+        /* ===== АДАПТИВНОСТЬ ===== */
+        @media (max-width: 768px) {
+            .cards-container {
+                grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+                gap: 14px;
+                padding: 8px 16px 20px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .cards-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                padding: 8px 8px 16px;
+            }
+
+            .card-image {
+                aspect-ratio: 3 / 2;
+            }
+
+            .info-content {
+                border-radius: 16px;
+                padding: 18px 14px;
+            }
+
+            .leaf-left, .leaf-right {
+                display: none;
+            }
+        }
+
+        @media (max-width: 360px) {
+            html {
+                font-size: 14px;
+            }
+
+            .cards-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+                padding: 6px 6px 12px;
+            }
+
+            .card {
+                padding: 8px 8px 6px;
+                border-radius: 12px;
+            }
+
+            .card-number {
+                width: 22px;
+                height: 22px;
+                font-size: 0.7rem;
+                top: 5px;
+                left: 8px;
+            }
+
+            .card-label {
+                font-size: 0.85rem;
+                margin-top: 5px;
+            }
+        }
+
+        @media (min-width: 1200px) {
+            .cards-container {
+                grid-template-columns: repeat(5, 1fr);
+                gap: 24px;
+                max-width: 1200px;
+            }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            .header {
+                padding: 6px 10px 2px;
+            }
+
+            .header h1 {
+                font-size: 1.3rem;
+            }
+
+            .header p, .hint {
+                display: none;
+            }
+
+            .cards-container {
+                grid-template-columns: repeat(5, 1fr);
+                gap: 10px;
+                padding: 4px 12px;
+            }
+
+            .card-image {
+                aspect-ratio: 4 / 3;
+            }
+
+            .card {
+                padding: 6px 6px 4px;
+            }
+
+            .card-label {
+                font-size: 0.75rem;
+                margin-top: 3px;
+            }
+
+            .card-number {
+                width: 20px;
+                height: 20px;
+                font-size: 0.65rem;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Фоновый декор -->
+    <div class="bg-decor" id="bgDecor"></div>
+    <div class="leaf-left">🍃</div>
+    <div class="leaf-right">🍂</div>
+
+    <!-- Заголовок -->
+    <div class="header">
+        <h1>☀️ Погода — Weather 🌈</h1>
+        <p>Учим слова про погоду на английском!</p>
+    </div>
+    <div class="hint">👆 Нажми на картинку, чтобы узнать слово по-английски!</div>
+
+    <!-- Карточки -->
+    <div class="cards-container" id="cardsContainer"></div>
+
+    <!-- Информационная панель -->
+    <div class="info-panel" id="infoPanel">
+        <div class="info-content">
+            <button class="info-close" id="infoClose" aria-label="Закрыть">&times;</button>
+            <div class="info-emoji" id="infoEmoji"></div>
+            <div class="info-russian" id="infoRussian"></div>
+            <div class="info-english" id="infoEnglish"></div>
+            <div class="info-transcription" id="infoTranscription"></div>
+            <div class="info-hint">Нажми на ✕ или в любое место, чтобы закрыть</div>
+        </div>
+    </div>
+
+    <div class="footer">🌱 Учим английский вместе! 🌱</div>
+
+    <script>
+        // ===== ДАННЫЕ О ПОГОДЕ =====
+        // ВАЖНО: Убедитесь, что файлы существуют в папке img/
+        var weatherData = [
+            { 
+                russian: "Солнечная погода",  
+                english: "Sunny weather",     
+                transcription: "[сАни вЭзэ]",        
+                emoji: "☀️",
+                img: "1.png"  // Файл должен быть: ваша_папка/img/1.png
+            },
+            { 
+                russian: "Идёт дождь",        
+                english: "It's raining",      
+                transcription: "[итс рЭйнинг]",      
+                emoji: "🌧️",
+                img: "2.png"
+            },
+            { 
+                russian: "Дует ветер",        
+                english: "It's windy",        
+                transcription: "[итс вИнди]",        
+                emoji: "🌬️",
+                img: "3.png"
+            },
+            { 
+                russian: "Идёт снег",         
+                english: "It's snowing",      
+                transcription: "[итс снОуинг]",      
+                emoji: "❄️",
+                img: "4.png"
+            },
+            { 
+                russian: "Холодно",           
+                english: "It's cold",         
+                transcription: "[итс колд]",         
+                emoji: "🥶",
+                img: "5.png"
+            },
+            { 
+                russian: "Тепло",             
+                english: "It's warm",         
+                transcription: "[итс во:м]",         
+                emoji: "🌡️",
+                img: "6.png"
+            },
+            { 
+                russian: "Облачно",           
+                english: "It's cloudy",       
+                transcription: "[итс клАуди]",       
+                emoji: "☁️",
+                img: "7.png"
+            },
+            { 
+                russian: "Идёт град",         
+                english: "It's hailing",      
+                transcription: "[итс хЭйлинг]",      
+                emoji: "🧊",
+                img: "8.png"
+            },
+            { 
+                russian: "Туманно",           
+                english: "It's foggy",        
+                transcription: "[итс фОги]",         
+                emoji: "🌫️",
+                img: "9.png"
+            },
+            { 
+                russian: "Радуга",            
+                english: "There's a rainbow", 
+                transcription: "[зЭэз э рЭйнбоу]",   
+                emoji: "🌈",
+                img: "10.png"
+            }
+        ];
+
+        // ===== ЭЛЕМЕНТЫ DOM =====
+        var container      = document.getElementById('cardsContainer');
+        var infoPanel      = document.getElementById('infoPanel');
+        var infoClose      = document.getElementById('infoClose');
+        var infoEmoji      = document.getElementById('infoEmoji');
+        var infoRussian    = document.getElementById('infoRussian');
+        var infoEnglish    = document.getElementById('infoEnglish');
+        var infoTranscript = document.getElementById('infoTranscription');
+
+        // ===== ГЕНЕРАЦИЯ КАРТОЧЕК =====
+        weatherData.forEach(function(item, index) {
+            var card = document.createElement('div');
+            card.className = 'card';
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-label', item.russian);
+
+            var num = document.createElement('div');
+            num.className = 'card-number';
+            num.textContent = index + 1;
+
+            var img = document.createElement('img');
+            img.className = 'card-image';
+            img.src = item.img;  // Используем путь из данных
+            img.alt = item.russian;
+            img.onerror = function() {
+                // Если изображение не загрузилось, показываем emoji вместо него
+                this.style.display = 'none';
+                var placeholder = document.createElement('div');
+                placeholder.style.fontSize = '80px';
+                placeholder.style.lineHeight = '120px';
+                placeholder.textContent = item.emoji;
+                this.parentNode.insertBefore(placeholder, this.nextSibling);
+            };
+
+            var label = document.createElement('div');
+            label.className = 'card-label';
+            label.textContent = item.russian;
+
+            card.appendChild(num);
+            card.appendChild(img);
+            card.appendChild(label);
+
+            // Обработчик клика
+            card.addEventListener('click', function(e) {
+                e.stopPropagation();
+                openPanel(index);
+            });
+
+            // Обработчик клавиатуры (Enter/Space)
+            card.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openPanel(index);
+                }
+            });
+
+            container.appendChild(card);
+        });
+
+        // ===== ОТКРЫТИЕ ИНФОРМАЦИОННОЙ ПАНЕЛИ =====
+        function openPanel(index) {
+            var data = weatherData[index];
+            var cards = document.querySelectorAll('.card');
+
+            // Убираем активный класс у всех карточек
+            cards.forEach(function(c) { 
+                c.classList.remove('active'); 
+            });
+            
+            // Добавляем активный класс текущей карточке
+            cards[index].classList.add('active');
+
+            // Заполняем панель данными
+            infoEmoji.textContent      = data.emoji;
+            infoRussian.textContent    = data.russian;
+            infoEnglish.textContent    = data.english;
+            infoTranscript.textContent = data.transcription;
+
+            // Показываем панель
+            infoPanel.classList.add('show');
+            
+            // Блокируем прокрутку фона
+            document.body.style.overflow = 'hidden';
+        }
+
+        // ===== ЗАКРЫТИЕ ИНФОРМАЦИОННОЙ ПАНЕЛИ =====
+        function closePanel() {
+            infoPanel.classList.remove('show');
+            document.body.style.overflow = '';
+            
+            var cards = document.querySelectorAll('.card');
+            cards.forEach(function(c) { 
+                c.classList.remove('active'); 
+            });
+        }
+
+        // Закрытие по кнопке ✕
+        infoClose.addEventListener('click', function(e) {
+            e.stopPropagation();
+            closePanel();
+        });
+
+        // Закрытие по клику на фон (вне контента панели)
+        infoPanel.addEventListener('click', function(e) {
+            if (e.target === infoPanel) {
+                closePanel();
+            }
+        });
+
+        // Предотвращаем всплытие от контента панели
+        document.querySelector('.info-content').addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+
+        // Закрытие по клавише Escape
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && infoPanel.classList.contains('show')) {
+                closePanel();
+            }
+        });
+
+        // ===== СОЗДАНИЕ ФОНОВОГО ДЕКОРА =====
+        var bgDecor = document.getElementById('bgDecor');
+        var symbols = ['💧', '', '🌿', '💧', '🍂', '💧', '🍃', '💧', '🌿', '💧'];
+        
+        for (var i = 0; i < 18; i++) {
+            var sp = document.createElement('span');
+            sp.textContent = symbols[i % symbols.length];
+            sp.style.left = Math.random() * 100 + '%';
+            sp.style.animationDuration = (9 + Math.random() * 14) + 's';
+            sp.style.animationDelay = (Math.random() * 12) + 's';
+            sp.style.fontSize = (14 + Math.random() * 22) + 'px';
+            bgDecor.appendChild(sp);
+        }
+    </script>
+</body>
+</html>
